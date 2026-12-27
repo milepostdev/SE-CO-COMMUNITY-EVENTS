@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Refresh data/events.json from the Kiowa County Press public feeds.
 
-Rules: add new events, fill in missing details, never delete anything.
+Rules: add new events, fill in missing details, never delete anything, never add a duplicate
+(see matching.py) and never bring back an event listed in data/removed.json.
 A feed that fails is skipped and reported in data/status.json.
 Standard library only.
 """
@@ -15,9 +16,16 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
+from matching import is_removed, same_event
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EVENTS = ROOT / "data" / "events.json"
 STATUS = ROOT / "data" / "status.json"
+REMOVED = ROOT / "data" / "removed.json"
+# Keep in step with KINDS in app.js. A type missing there shows only under Everything.
+TYPES = {"School sports", "College sports", "Community", "Concert", "School event", "Graduation", "Festival",
+         "Fair or rodeo", "Racing", "Holiday", "Auction", "Outdoors"}
+FIELDS = {"date", "end", "time", "title", "sport", "teams", "town", "county", "area", "type", "status", "note", "source"}
 TZ = ZoneInfo("America/Denver")
 BASE = "https://kiowacountypress.net/taxonomy/term/{}/feed"
 FEEDS = {"events": BASE.format(768), "sports": BASE.format(1272), "schools": BASE.format(1275)}
@@ -129,54 +137,81 @@ def merge_teams(old, new):
     return "Girls and boys" if {old, new} == {"Girls", "Boys"} or "Girls and boys" in (old, new) else new
 
 
-def same_name(text):
-    """Loose form of a name, so Lion's Club and Lions Club count as one event."""
-    words = re.sub(r"['\u2019]", "", text.lower())
-    return " ".join(w.rstrip("s") for w in re.findall(r"[a-z0-9]+", words))
+def problems(e):
+    """What is wrong with an event, as a list of short messages. Empty means it is fine to publish."""
+    out = []
+    missing = FIELDS - set(e)
+    if missing:
+        return ["missing " + ", ".join(sorted(missing))]
+    if any(v is not None and not isinstance(v, str) for v in e.values()):
+        return ["every value must be text or null"]
+    if set(e) - {"link"} - FIELDS:
+        out.append("unknown fields")
+    try:
+        if not re.fullmatch(r"\d{4}-\d\d-\d\d", e["date"] or "") or e["end"] and not re.fullmatch(r"\d{4}-\d\d-\d\d", e["end"]):
+            raise ValueError
+        start = dt.date.fromisoformat(e["date"])
+        if e["end"] and dt.date.fromisoformat(e["end"]) < start:
+            out.append("the last day is before the first")
+    except ValueError:
+        out.append("bad date")
+    if e["time"] is not None and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", e["time"]):
+        out.append("bad time")
+    if e["type"] not in TYPES:
+        out.append("unknown type")
+    if e["status"] not in ("Scheduled", "Check first", "Canceled"):
+        out.append("unknown status")
+    if not (e["title"] or "").strip() or not e["source"] or not e["town"]:
+        out.append("title, town and source are required")
+    if any(len(v or "") > 500 for v in e.values()):
+        out.append("text is too long")
+    if e.get("link") and not re.fullmatch(r"https?://\S+", e["link"]):
+        out.append("bad link")
+    if e["county"] not in COUNTY_TOWNS:
+        out.append("not one of the seven counties")
+    elif e["area"] != area_of(e["county"]) or (county_of(e["town"]) or e["county"]) != e["county"]:
+        out.append("town, county and area do not agree")
+    return out
 
 
 class Book:
-    def __init__(self, events, today):
+    def __init__(self, events, today, removed=()):
         self.events = events
+        self.removed = list(removed)
         self.today = today.isoformat()
         self.added = self.changed = 0
 
-    def find(self, **want):
-        for e in self.events:
-            if all(same_name(e["title"]) == same_name(v) if k == "title" else e.get(k) == v
-                   for k, v in want.items()):
-                return e
-        return None
+    def find(self, event):
+        # An exact name wins over a loose match.
+        return min((e for e in self.events if same_event(e, event)),
+                   key=lambda e: e["title"] != event["title"], default=None)
 
-    def put(self, match, new):
-        e = self.find(**match)
+    def put(self, new, earliest=False):
+        """Add an event, or fill in the one already listed. Never adds a duplicate or a removed event."""
+        county = county_of(new["town"])
+        new = {"date": None, "end": None, "time": None, "title": None, "sport": None, "teams": None, "town": None,
+               "county": county, "area": area_of(county), "type": None, "status": "Scheduled", "note": "", "source": SOURCE, **new}
+        e = self.find(new)
         if e is None:
-            if match["date"] < self.today:
-                return None
-            new = {k: v for k, v in new.items() if k != "earliest"}
-            county = county_of(new["town"])
-            e = {"date": match["date"], "end": None, "time": None, "teams": None, "status": "Scheduled",
-                 "note": "", "source": SOURCE, "county": county, "area": area_of(county), **new}
-            self.events.append(e)
-            self.added += 1
-            return e
+            if new["date"] >= self.today and not is_removed(new, self.removed):
+                self.events.append(new)
+                self.added += 1
+            return
         before = json.dumps(e, sort_keys=True)
-        if new.get("teams"):
+        if new["teams"] and not is_removed(new, self.removed):
             e["teams"] = merge_teams(e.get("teams"), new["teams"])
-        if new.get("time") and (not e.get("time") or new.get("earliest") and new["time"] < e["time"]):
+        if new["time"] and (not e.get("time") or earliest and new["time"] < e["time"]):
             e["time"] = new["time"]
         if new.get("link") and not e.get("link"):
             e["link"] = new["link"]
         self.changed += before != json.dumps(e, sort_keys=True)
-        return e
 
 
 def add_game(book, day, sport, away, home, teams, link, time=None):
     if home not in SCHOOLS or away == home:
         return
     title = f"{away} at {home}"
-    book.put({"date": day.isoformat(), "title": title, "sport": sport},
-             {"title": title, "sport": sport, "town": SCHOOLS[home], "type": "School sports",
+    book.put({"date": day.isoformat(), "title": title, "sport": sport, "town": SCHOOLS[home], "type": "School sports",
               "teams": teams, "link": link, "time": time})
 
 
@@ -187,9 +222,8 @@ def add_wrestling(book, day, text, link, time):
         return
     teams = "Girls" if re.search(r"girls", text, re.I) else "Boys" if re.search(r"boys", text, re.I) else None
     title = f"Meet in {town}"
-    new = {"title": title, "sport": "Wrestling", "town": town, "type": "School sports",
-           "teams": teams, "link": link, "time": time}
-    book.put({"date": day.isoformat(), "title": title, "sport": "Wrestling"}, {**new, "earliest": True})
+    book.put({"date": day.isoformat(), "title": title, "sport": "Wrestling", "town": town, "type": "School sports",
+              "teams": teams, "link": link, "time": time}, earliest=True)
 
 
 def read_sports(book, xml_text):
@@ -224,8 +258,7 @@ def read_events(book, xml_text):
                 town = next((t for t in sorted(TOWNS, key=len, reverse=True)
                              if re.search(rf"\b{re.escape(t)}\b(?! County)", text)), None)
             if town and name:
-                book.put({"date": day.isoformat(), "title": name, "town": town},
-                         {"title": name, "sport": None, "town": town, "type": "Community",
+                book.put({"date": day.isoformat(), "title": name, "town": town, "type": "Community",
                           "link": link, "time": time})
 
 
@@ -252,8 +285,7 @@ def read_schools(book, xml_text):
             elif SCHOOL_EVENT.search(text) and not re.search(r"@", text):
                 kind = "Graduation" if re.search(r"graduation|commencement", text, re.I) else "School event"
                 name = text if school.lower() in text.lower() else f"{school} School: {text}"
-                book.put({"date": day.isoformat(), "title": name},
-                         {"title": name, "sport": None, "town": SCHOOLS[school], "type": kind,
+                book.put({"date": day.isoformat(), "title": name, "town": SCHOOLS[school], "type": kind,
                           "link": link, "time": time})
 
 
@@ -271,9 +303,13 @@ def sort_key(e):
     return e["date"], e.get("time") or "99", e["town"], e["title"]
 
 
-def run(get=fetch, events_path=EVENTS, status_path=STATUS, now=None):
+def save(path, name, rows):
+    path.write_text('{"%s": [\n' % name + ",\n".join(json.dumps(x, ensure_ascii=False) for x in rows) + "\n]}\n")
+
+
+def run(get=fetch, events_path=EVENTS, status_path=STATUS, now=None, removed_path=REMOVED):
     now = now or dt.datetime.now(TZ)
-    book = Book(json.loads(events_path.read_text())["events"], now.date())
+    book = Book(json.loads(events_path.read_text())["events"], now.date(), json.loads(removed_path.read_text())["removed"])
     report = {}
     for name, reader in READERS.items():
         snapshot = json.dumps(book.events)
@@ -292,8 +328,7 @@ def run(get=fetch, events_path=EVENTS, status_path=STATUS, now=None):
               "feeds": report, "added": book.added, "changed": book.changed}
     if worked:
         book.events.sort(key=sort_key)
-        rows = ",\n".join(json.dumps(e, ensure_ascii=False) for e in book.events)
-        events_path.write_text('{"events": [\n' + rows + "\n]}\n")
+        save(events_path, "events", book.events)
     status_path.write_text(json.dumps(status, indent=1) + "\n")
     print(status)
     return bool(worked)

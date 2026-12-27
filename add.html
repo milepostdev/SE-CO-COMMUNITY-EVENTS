@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add or remove an event, Southeast Colorado events</title>
+<meta name="description" content="Add or remove a community or school event in Otero, Crowley, Bent, Cheyenne, Kiowa, Prowers and Baca counties.">
+<meta name="theme-color" content="#f2f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12211d" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 8a14 14 0 0 0 28 0z' fill='%23235c42'/><path d='M5 8a11 11 0 0 0 22 0z' fill='%23d63b52'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Zilla+Slab:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="add">
+<header>
+  <p><a href="./">Back to the calendar</a></p>
+  <h1>Add or remove an event</h1>
+</header>
+
+<main>
+  <p id="off" class="note" hidden>This form is not switched on yet. You can look around, but nothing will be sent.</p>
+
+  <div class="areas two" role="group" aria-label="What do you want to do?">
+    <button type="button" data-mode="add">Add</button>
+    <button type="button" data-mode="remove">Remove</button>
+  </div>
+
+  <form id="form" novalidate>
+    <p class="lead">Four answers are enough: what kind, what it is, when and where.</p>
+    <fieldset id="kind-box">
+      <legend>What kind of event?</legend>
+      <div class="chips" id="kinds"></div>
+      <p class="error" id="kind-error" hidden></p>
+    </fieldset>
+
+    <div id="game" class="pair" hidden>
+      <div class="field">
+        <label for="sport">Sport</label>
+        <select id="sport">
+          <option value="">Choose a sport</option>
+          <option>Basketball</option><option>Wrestling</option><option>Volleyball</option><option>Football</option>
+          <option>Baseball</option><option>Softball</option><option>Track</option><option>Soccer</option>
+          <option>Cross country</option><option>Golf</option><option>Tennis</option>
+        </select>
+        <p class="error" id="sport-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="teams">Who plays <span class="opt">optional</span></label>
+        <select id="teams">
+          <option value="">Not sure</option>
+          <option value="Boys">High school boys</option><option value="Girls">High school girls</option>
+          <option value="Girls and boys">High school boys and girls</option>
+          <option value="Men">College men</option><option value="Women">College women</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="title" id="title-label">Event name</label>
+      <input id="title" type="text" maxlength="90" autocomplete="off" autocapitalize="sentences" enterkeyhint="next" aria-describedby="title-hint">
+      <p class="hint-left" id="title-hint">For example, Spring craft fair</p>
+      <p class="error" id="title-error" hidden></p>
+    </div>
+
+    <div class="pair">
+      <div class="field">
+        <label for="date">Date</label>
+        <input id="date" type="date">
+        <p class="error" id="date-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="time">Start time <span class="opt">optional</span></label>
+        <input id="time" type="time" step="300">
+      </div>
+    </div>
+    <label class="check"><input id="multi" type="checkbox"> It lasts more than one day</label>
+    <div class="field" id="end-box" hidden>
+      <label for="end">Last day</label>
+      <input id="end" type="date">
+      <p class="error" id="end-error" hidden></p>
+    </div>
+
+    <div class="field">
+      <label for="town">Town</label>
+      <select id="town"><option value="">Choose a town</option></select>
+      <p class="error" id="town-error" hidden></p>
+    </div>
+    <div class="pair" id="other" hidden>
+      <div class="field">
+        <label for="place">Name of the place</label>
+        <input id="place" type="text" maxlength="50" autocomplete="off">
+        <p class="error" id="place-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="county">County</label>
+        <select id="county"><option value="">Choose a county</option></select>
+        <p class="error" id="county-error" hidden></p>
+      </div>
+    </div>
+
+    <div id="same" class="note" role="status" hidden></div>
+
+    <div class="field">
+      <label for="venue">Building or address <span class="opt">optional</span></label>
+      <input id="venue" type="text" maxlength="100" autocomplete="off" placeholder="High school gym, fairgrounds">
+    </div>
+    <div class="field">
+      <label for="source">Who is hosting, or a web link <span class="opt">optional</span></label>
+      <input id="source" type="text" maxlength="300" autocomplete="off" autocapitalize="none" aria-describedby="source-hint">
+      <p class="hint-left" id="source-hint">This makes the event faster to confirm.</p>
+    </div>
+    <div class="field">
+      <label for="note">Anything else <span class="opt">optional</span></label>
+      <textarea id="note" rows="2" maxlength="300" placeholder="Cost, tickets, bring a chair" aria-describedby="note-hint"></textarea>
+      <p class="hint-left" id="note-hint">What you write may appear on the calendar. Leave out private phone numbers.</p>
+    </div>
+    <label class="trap" aria-hidden="true">Leave this empty <input id="botcheck" type="checkbox" tabindex="-1"></label>
+
+    <button type="submit" class="go">Send event</button>
+  </form>
+
+  <form id="remove" novalidate hidden>
+    <p class="lead">Find the event, pick it, and say why. Removed events are not added again automatically.</p>
+    <div class="field">
+      <label for="find">Find the event</label>
+      <input id="find" type="search" autocomplete="off" placeholder="Name, town or date like 1/08">
+    </div>
+    <fieldset class="field">
+      <legend>Which one?</legend>
+      <div id="matches"></div>
+      <p class="hint-left" id="matches-note" role="status"></p>
+      <p class="error" id="pick-error" hidden></p>
+    </fieldset>
+    <label class="check" id="every-box" hidden><input id="every" type="checkbox"> <span id="every-text"></span></label>
+    <fieldset class="field">
+      <legend>Why?</legend>
+      <div class="chips" id="reasons"></div>
+      <p class="error" id="reason-error" hidden></p>
+    </fieldset>
+    <div class="field">
+      <label for="detail">Anything else <span class="opt">optional</span></label>
+      <input id="detail" type="text" maxlength="300" autocomplete="off">
+    </div>
+    <button type="submit" class="go">Send removal request</button>
+  </form>
+
+  <div id="failed" class="note" role="alert" tabindex="-1" hidden>
+    <p id="failed-text"></p>
+    <button type="button" id="copy">Copy what I wrote</button>
+  </div>
+  <div id="owner">
+    <button type="button" id="now">Site owner: publish it now</button>
+    <p class="hint-left">Opens GitHub with everything filled in. Submit it there and the calendar changes in a minute or two. It only works from the owner's GitHub account.</p>
+  </div>
+
+  <section id="done" tabindex="-1" hidden>
+    <h2 id="done-title">Event sent</h2>
+    <p id="done-text"></p>
+    <p id="done-next">It will be checked before it goes on the calendar.</p>
+    <button type="button" id="again">Add another event</button>
+    <p><a href="./">Back to the calendar</a></p>
+  </section>
+</main>
+
+<footer><p>Events must take place in Otero, Crowley, Bent, Cheyenne, Kiowa, Prowers or Baca County. This form is delivered by <a href="https://web3forms.com">Web3Forms</a>. It does not ask for your name.</p></footer>
+<script src="config.js"></script>
+<script src="add.js"></script>
+</body>
+</html>

@@ -18,14 +18,30 @@ once a week and edited in the data files.
 The tests in `tests/test_data.py` check the data files on every publish. If an entry is broken, the
 update stops and the site stays as it was.
 
-## Add or fix an event by hand
+## Add or remove an event
 
-Edit `data/events.json`. Each event is one line. To add one, copy a line and change it:
+Use `add.html` on the site. It has two tabs, Add and Remove.
 
-- `date` and `end` are `YYYY-MM-DD`. Use `null` for `end` on one-day events.
-- `time` is 24-hour, such as `"18:30"`, or `null` if it is not posted.
-- `status` is `Scheduled`, `Check first` or `Canceled`.
-- Every line except the last needs a comma at the end.
+- **Anyone** can press Send. The request goes by email through [Web3Forms](https://web3forms.com) with a link
+  to approve it. Nothing changes on the calendar until it is approved. Sending is off, and the button on the
+  home page is hidden, until `config.js` has an access key.
+- **The site owner** can press the Site owner button, or the link in the email. It opens a filled-in GitHub
+  issue. Submitting it changes the calendar and closes the issue. Issues from any other account are ignored.
+
+From a computer, `python scripts/apply_request.py` does the same. Do not delete lines from
+`data/events.json` by hand, because the daily refresh could add them back. To correct a detail, edit its
+line there: `date` is `YYYY-MM-DD`, `time` is 24-hour or `null`, `status` is `Scheduled`, `Check first` or `Canceled`.
+
+### Removed events and duplicates
+
+`data/removed.json` lists removed events. The refresh never adds them back, even if they are worded
+differently. If the owner adds one again on purpose, it comes off that list.
+
+`scripts/matching.py` decides when two listings are the same event: Eads @ Swink and Swink vs. Eads, or
+4th of July Fireworks and Fourth of July Firework Show. Every route uses it, and the tests stop an update that
+has the same event twice.
+
+## Other data files
 
 `data/seasons.json` holds hunting seasons. The site turns each one into an opening day and a last day.
 Check these against Colorado Parks and Wildlife each year.

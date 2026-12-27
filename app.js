@@ -168,6 +168,7 @@ async function load(name) {
 }
 
 async function start() {
+  $("#add-link").hidden = !FORM_KEY;
   buildMap();
   document.querySelectorAll("[data-area]").forEach(b => b.addEventListener("click", () => set({ area: b.dataset.area, county: "" })));
   document.querySelectorAll("[data-kind]").forEach(b => b.addEventListener("click", () => set({ kind: b.dataset.kind })));

@@ -7,12 +7,15 @@ on:
     - cron: "41 16 * * *" # about 9:41 AM
     - cron: "17 22 * * *" # about 3:17 PM
   workflow_dispatch:
+  issues:
+    types: [opened] # Add event and Remove event requests from the site owner
   push:
     branches: [main]
 
 permissions:
   contents: write
   pages: write
+  issues: write
   id-token: write
 
 concurrency:
@@ -21,6 +24,8 @@ concurrency:
 
 jobs:
   publish:
+    # Issues opened by anyone but the owner are ignored.
+    if: github.event_name != 'issues' || github.event.issue.user.login == github.repository_owner
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -34,6 +39,12 @@ jobs:
           python-version: "3.12"
       - name: Test the updater
         run: python -m unittest discover tests
+      - name: Apply the owner's add and remove requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue list --state open --author "$GITHUB_REPOSITORY_OWNER" --limit 100 --json number,title,body,author > "$RUNNER_TEMP/issues.json"
+          python scripts/apply_request.py issues "$RUNNER_TEMP/issues.json" "$RUNNER_TEMP/replies.json"
       - name: Refresh events
         id: refresh
         continue-on-error: true # a feed outage must not take the site down
@@ -44,12 +55,20 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data
           git diff --cached --quiet || git commit -m "Refresh events"
+          git pull --rebase
           git push
       - name: Collect site files
         run: |
           mkdir _site
-          cp -r index.html style.css app.js data _site/
+          cp -r index.html add.html style.css config.js app.js add.js data _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
       - uses: actions/deploy-pages@v4
         id: deploy
+      - name: Answer and close the requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq -r '.[] | "\(.number)\t\(.text)"' "$RUNNER_TEMP/replies.json" | while IFS=$'\t' read -r number text; do
+            gh issue close "$number" --comment "$text"
+          done

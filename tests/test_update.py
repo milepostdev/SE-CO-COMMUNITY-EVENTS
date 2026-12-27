@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+import matching
 import update_events as u
 
 
@@ -43,6 +44,8 @@ class Updater(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.events = pathlib.Path(folder.name, "events.json")
         self.status = pathlib.Path(folder.name, "status.json")
+        self.removed = self.status.with_name("removed.json")
+        self.removed.write_text('{"removed": []}')
         self.events.write_text('{"events": []}')
 
     def go(self, feeds):
@@ -51,7 +54,7 @@ class Updater(unittest.TestCase):
             if isinstance(value, Exception):
                 raise value
             return value
-        ok = u.run(get, self.events, self.status, dt.datetime(2027, 1, 1, 6, tzinfo=u.TZ))
+        ok = u.run(get, self.events, self.status, dt.datetime(2027, 1, 1, 6, tzinfo=u.TZ), self.removed)
         return ok, json.loads(self.events.read_text())["events"]
 
     def test_all_feeds(self):
@@ -72,7 +75,7 @@ class Updater(unittest.TestCase):
     def test_names(self):
         self.assertEqual(u.team("#19 Wiley (Class 1A) \u2013 12-6"), "Wiley")
         self.assertEqual(u.team("Elkhart (1A I)"), "Elkhart")
-        self.assertEqual(u.same_name("Bingo Springfield Lion\u2019s Club"), u.same_name("Bingo Springfield Lions Club"))
+        self.assertEqual(matching.same_name("Bingo Springfield Lion\u2019s Club"), matching.same_name("Bingo Springfield Lions Club"))
 
     def test_bad_feed_keeps_the_rest(self):
         ok, events = self.go({"sports": OSError("down"), "events": COMMUNITY, "schools": "not xml"})
