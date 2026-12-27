@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Southeast Colorado events</title>
+<meta name="description" content="Community events, school games, concerts and fairs in Otero, Crowley, Bent, Cheyenne, Kiowa, Prowers and Baca counties.">
+<meta name="theme-color" content="#f2f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12211d" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 8a14 14 0 0 0 28 0z' fill='%23235c42'/><path d='M5 8a11 11 0 0 0 22 0z' fill='%23d63b52'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Zilla+Slab:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#list">Skip to events</a>
+<header>
+  <h1>Southeast Colorado events</h1>
+  <p id="updated">Games, concerts, fairs and town get-togethers across seven counties.</p>
+</header>
+
+<main>
+  <section class="picker" aria-label="Choose an area">
+    <div class="areas" role="group" aria-label="Area">
+      <button type="button" data-area="">All</button>
+      <button type="button" data-area="West">West</button>
+      <button type="button" data-area="East">East</button>
+    </div>
+    <svg id="map" viewBox="0 0 300 240" role="group" aria-label="County map. Pick a county to see only its events."></svg>
+    <p class="hint">Tap a county to see only its events.</p>
+  </section>
+
+  <section class="results" aria-label="Events">
+    <div class="filters">
+      <div class="kinds" role="group" aria-label="Kind of event">
+        <button type="button" data-kind="">Everything</button>
+        <button type="button" data-kind="sports">Sports</button>
+        <button type="button" data-kind="community">Community</button>
+        <button type="button" data-kind="big">Fairs and festivals</button>
+      </div>
+      <label class="search"><span>Search</span><input id="search" type="search" placeholder="Town, school or event" autocomplete="off"></label>
+    </div>
+    <p id="count" role="status"></p>
+    <div id="list" tabindex="-1"></div>
+    <button type="button" id="more" hidden>Show more events</button>
+
+    <details id="annual">
+      <summary>Yearly events waiting on a date</summary>
+      <p>These happen every year. The next date has not been posted yet.</p>
+      <div id="annual-list"></div>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <p>Dates and times change. Check with the school or host before you go. Game times are the earliest start posted. Where only the boys game is listed, the girls may play the same day.</p>
+  <p>Listings come from the <a href="https://kiowacountypress.net/tag/events">Kiowa County Press</a>, schools, towns and event hosts. This is not an official calendar.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,1 +1,30 @@
-# SE-CO-COMMUNITY-EVENTS
+# Southeast Colorado community events
+
+A public calendar of community and school events in seven counties.
+
+- West: Otero, Crowley, Bent
+- East: Cheyenne, Kiowa, Prowers, Baca
+
+## How it updates
+
+Every morning `scripts/update_events.py` reads three public feeds from the
+[Kiowa County Press](https://kiowacountypress.net) (community events, school sports schedules and
+school calendars). It adds new events and fills in missing start times. It never deletes anything.
+If a feed is down, the site keeps what it already has.
+
+## Add or fix an event by hand
+
+Edit `data/events.json`. Each event is one line. To add one, copy a line and change it:
+
+- `date` and `end` are `YYYY-MM-DD`. Use `null` for `end` on one-day events.
+- `time` is 24-hour, such as `"18:30"`, or `null` if it is not posted.
+- `status` is `Scheduled`, `Check first` or `Canceled`.
+- Every line except the last needs a comma at the end.
+
+`data/annual.json` holds yearly events that do not have a date yet.
+
+## Run it locally
+
+    python -m unittest discover tests
+    python scripts/update_events.py
+    python -m http.server

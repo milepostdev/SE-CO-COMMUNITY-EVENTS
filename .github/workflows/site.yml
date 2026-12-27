@@ -1,0 +1,52 @@
+name: Update events and publish site
+
+on:
+  schedule:
+    - cron: "23 12 * * *" # every morning, about 5:23 AM Mountain Standard Time
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test the updater
+        run: python -m unittest discover tests
+      - name: Refresh events
+        id: refresh
+        continue-on-error: true # a feed outage must not take the site down
+        run: python scripts/update_events.py
+      - name: Save changes
+        run: |
+          git config user.name "events-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "Refresh events"
+          git push
+      - name: Collect site files
+        run: |
+          mkdir _site
+          cp -r index.html style.css app.js data _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/deploy-pages@v4
+        id: deploy
