@@ -5,8 +5,8 @@
  * 1. GitHub: Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token.
  *    Only select repositories: this one. Repository permissions: Actions, Read and write. Nothing else.
  * 2. script.google.com > New project. Replace what is there with this file and save.
- * 3. Project Settings > Script Properties. Add GITHUB_TOKEN (the token) and GROUP_CODE (the word people type in).
- *    Never put either one in a file in this repository.
+ * 3. Project Settings > Script Properties. Add GITHUB_TOKEN with the token as its value.
+ *    Never put the token in a file in this repository.
  * 4. Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone.
  * 5. Put the web app address, which ends in /exec, in config.js.
  */
@@ -18,9 +18,8 @@ function doPost(e) {
 }
 
 function doGet() {
-  const set = PropertiesService.getScriptProperties();
-  const ready = !!set.getProperty("GITHUB_TOKEN") && !!set.getProperty("GROUP_CODE");
-  return ContentService.createTextOutput(ready ? "The relay is ready." : "Add GITHUB_TOKEN and GROUP_CODE in Script Properties.");
+  const ready = !!PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN");
+  return ContentService.createTextOutput(ready ? "The relay is ready." : "Add GITHUB_TOKEN in Script Properties.");
 }
 
 function handle(e) {
@@ -30,17 +29,8 @@ function handle(e) {
   try { ask = JSON.parse(text); } catch (err) { return { ok: false, error: "bad" }; }
   if (!ask || ask.trap || !["add", "remove"].includes(ask.action) || typeof ask.event !== "object") return { ok: false, error: "bad" };
 
-  const set = PropertiesService.getScriptProperties(), cache = CacheService.getScriptCache();
-  const want = tidy(set.getProperty("GROUP_CODE")), token = set.getProperty("GITHUB_TOKEN");
-  if (!want || !token) return { ok: false, error: "setup" };
-  // Slow down anyone guessing the code.
-  const wrong = Number(cache.get("wrong") || 0);
-  if (wrong >= 30) return { ok: false, error: "busy" };
-  if (tidy(ask.code) !== want) {
-    if (ask.code) cache.put("wrong", String(wrong + 1), 3600);
-    return { ok: false, error: "code" };
-  }
-
+  const set = PropertiesService.getScriptProperties(), token = set.getProperty("GITHUB_TOKEN");
+  if (!token) return { ok: false, error: "setup" };
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -59,8 +49,6 @@ function handle(e) {
   console.error("GitHub said " + code + ": " + reply.getContentText().slice(0, 300));
   return { ok: false, error: "github" };
 }
-
-function tidy(text) { return String(text || "").trim().toLowerCase(); }
 
 /** Run this once from the editor. It asks for permission and checks the token without changing the calendar. */
 function check() {

@@ -24,11 +24,12 @@ Use `add.html` on the site. It has two tabs, Add and Remove. Changes go straight
 minutes, with no approval step.
 
 The page sends each change to a small relay, `relay/Code.gs`, because a public page cannot safely hold a key to
-this repository. The relay checks the group code and starts the workflow, which checks the event and saves it.
+this repository. The relay starts the workflow, which checks the event and saves it.
 Setup steps are at the top of that file. Until `config.js` has the relay's address, only the site owner can make
 changes: the page opens a filled-in GitHub issue, and issues from any other account are ignored.
 
-To undo a bad change, revert its Update events commit.
+Anyone who has the page can add or remove events, up to 60 changes a day. To undo a bad change, revert its
+Update events commit.
 
 From a computer, `python scripts/apply_request.py` does the same. Do not delete lines from
 `data/events.json` by hand, because the daily refresh could add them back. To correct a detail, edit its

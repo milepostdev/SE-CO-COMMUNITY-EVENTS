@@ -212,39 +212,28 @@ function fail(text) {
   $("#failed").hidden = false;
   $("#failed").focus();
 }
-function askCode(text) {
-  $(`${M().form} .go`).before($("#code-box"));
-  $("#code-box").hidden = false;
-  $("#code-error").textContent = text;
-  $("#code-error").hidden = !text;
-  $("#code").focus();
-}
 async function send(ev) {
   ev.preventDefault();
   const button = $(`${M().form} .go`);
   if (button.disabled || !valid() || !FORM_URL) return;
-  if (!$("#code-box").hidden && !val("code")) return askCode("Enter the group code.");
-  const d = M().data(), m = M(), code = $("#code-box").hidden ? remember("add-code") || "" : val("code");
+  const d = M().data(), m = M();
   button.disabled = true;
   button.textContent = "Sending";
   try {
     // Sent as plain text because the relay cannot answer the extra check browsers make for JSON.
     const r = await fetch(FORM_URL, { method: "POST", signal: AbortSignal.timeout(30000),
-      body: JSON.stringify({ code, trap: $("#botcheck").checked, action: mode, event: d }) });
+      body: JSON.stringify({ trap: $("#botcheck").checked, action: mode, event: d }) });
     const reply = await r.json();
-    if (reply.error === "code") askCode(code ? "That code did not work. Check it and try again." : "");
-    else if (reply.error === "busy") fail("Too many changes were sent today. Try again tomorrow.");
+    if (reply.error === "busy") fail("Too many changes were sent today. Try again tomorrow.");
     else if (!reply.ok) throw new Error(reply.error);
-    else finish(d, m, code);
+    else finish(d, m);
   } catch {
     fail(`This may not have been sent. Your answers are still here. Check your connection and press ${m.button} again. Sending it twice does no harm.`);
   }
   button.disabled = false;
   button.textContent = m.button;
 }
-function finish(d, m, code) {
-  remember("add-code", code);
-  $("#code-box").hidden = true;
+function finish(d, m) {
   if (mode === "add") { remember("add-town", $("#town").value); listed.push(d); }
   else { const gone = d.every ? sameSeries() : [picked]; listed = listed.filter(e => !gone.includes(e)); }
   $("#done-title").textContent = m.done;
