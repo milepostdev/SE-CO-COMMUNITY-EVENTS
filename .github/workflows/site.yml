@@ -7,6 +7,11 @@ on:
     - cron: "41 16 * * *" # about 9:41 AM
     - cron: "17 22 * * *" # about 3:17 PM
   workflow_dispatch:
+    inputs:
+      request:
+        description: One add or remove request, sent by the form on the site. Leave empty to only refresh.
+        required: false
+        default: ""
   issues:
     types: [opened] # Add event and Remove event requests from the site owner
   push:
@@ -18,15 +23,36 @@ permissions:
   issues: write
   id-token: write
 
-concurrency:
-  group: site
-  cancel-in-progress: false
-
 jobs:
-  publish:
+  requests:
+    # No concurrency group here, so requests sent close together are all saved.
     # Issues opened by anyone but the owner are ignored.
     if: github.event_name != 'issues' || github.event.issue.user.login == github.repository_owner
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply add and remove requests
+        env:
+          REQUEST: ${{ inputs.request }}
+        run: |
+          gh issue list --state open --author "$GITHUB_REPOSITORY_OWNER" --limit 100 --json number,title,body,author > "$RUNNER_TEMP/issues.json"
+          bash scripts/save.sh "Update events" python scripts/apply_request.py queue "$RUNNER_TEMP/issues.json" "$RUNNER_TEMP/replies.json"
+      - name: Answer and close owner issues
+        run: |
+          jq -r '.[] | "\(.number)\t\(.text)"' "$RUNNER_TEMP/replies.json" | while IFS=$'\t' read -r number text; do
+            gh issue close "$number" --comment "$text"
+          done
+
+  publish:
+    needs: requests
+    runs-on: ubuntu-latest
+    concurrency:
+      group: site
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -37,26 +63,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Test the updater
+      - name: Run the tests
         run: python -m unittest discover tests
-      - name: Apply the owner's add and remove requests
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh issue list --state open --author "$GITHUB_REPOSITORY_OWNER" --limit 100 --json number,title,body,author > "$RUNNER_TEMP/issues.json"
-          python scripts/apply_request.py issues "$RUNNER_TEMP/issues.json" "$RUNNER_TEMP/replies.json"
       - name: Refresh events
-        id: refresh
         continue-on-error: true # a feed outage must not take the site down
-        run: python scripts/update_events.py
-      - name: Save changes
-        run: |
-          git config user.name "events-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data
-          git diff --cached --quiet || git commit -m "Refresh events"
-          git pull --rebase
-          git push
+        run: bash scripts/save.sh "Refresh events" python scripts/update_events.py
       - name: Collect site files
         run: |
           mkdir _site
@@ -65,10 +76,3 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
       - uses: actions/deploy-pages@v4
         id: deploy
-      - name: Answer and close the requests
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          jq -r '.[] | "\(.number)\t\(.text)"' "$RUNNER_TEMP/replies.json" | while IFS=$'\t' read -r number text; do
-            gh issue close "$number" --comment "$text"
-          done

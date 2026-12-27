@@ -176,10 +176,12 @@ function removalMessage(e) {
 // ---- Sending ----
 // What each tab checks, sends and says.
 const MODES = {
-  add: { form: "#form", check: problems, ids: CHECKED, data: entry, words: message, subject: "Event to add", issue: "Add event", approve: "Publish it",
-    button: "Send event", now: "Site owner: publish it now", done: "Event sent", next: "It will be checked before it goes on the calendar.", more: "Add another event" },
-  remove: { form: "#remove", check: removalProblems, ids: ["pick", "reason"], data: removal, words: removalMessage, subject: "Event to remove", issue: "Remove event", approve: "Remove it",
-    button: "Send removal request", now: "Site owner: remove it now", done: "Request sent", next: "It will be checked before it comes off the calendar.", more: "Remove another event" }};
+  add: { form: "#form", check: problems, ids: CHECKED, data: entry, words: message, issue: "Add event", button: "Add to the calendar",
+    now: "Site owner: add it now", done: "Event sent", more: "Add another event",
+    next: "It should be on the calendar in about two minutes. If it was already listed, it will not be added twice." },
+  remove: { form: "#remove", check: removalProblems, ids: ["pick", "reason"], data: removal, words: removalMessage, issue: "Remove event",
+    button: "Remove from the calendar", now: "Site owner: remove it now", done: "Removal sent", more: "Remove another event",
+    next: "It should be off the calendar in about two minutes. It will not be added again automatically." }};
 const M = () => MODES[mode];
 
 // A GitHub issue with everything filled in. The site only acts on issues from the owner's account.
@@ -193,7 +195,8 @@ function setMode(next) {
   document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode));
   for (const [k, m] of Object.entries(MODES)) $(m.form).hidden = k !== mode;
   $("#now").textContent = M().now;
-  $("#owner").hidden = false;
+  $("#owner").hidden = !!FORM_URL;
+  document.querySelectorAll(".go").forEach(b => { b.hidden = !FORM_URL; });
   $("#failed").hidden = $("#done").hidden = true;
   history.replaceState(null, "", mode === "remove" ? "#remove" : location.pathname + location.search);
 }
@@ -209,37 +212,48 @@ function fail(text) {
   $("#failed").hidden = false;
   $("#failed").focus();
 }
+function askCode(text) {
+  $("#code-box").hidden = false;
+  $("#code-error").textContent = text;
+  $("#code-error").hidden = !text;
+  $("#code").focus();
+}
 async function send(ev) {
   ev.preventDefault();
   const button = $(`${M().form} .go`);
-  if (button.disabled || !valid()) return;
-  if (!FORM_KEY) return fail("This form is not switched on yet, so nothing was sent.");
-  const d = M().data(), m = M();
+  if (button.disabled || !valid() || !FORM_URL) return;
+  if (!$("#code-box").hidden && !val("code")) return askCode("Enter the group code.");
+  const d = M().data(), m = M(), code = $("#code-box").hidden ? remember("add-code") || "" : val("code");
   button.disabled = true;
   button.textContent = "Sending";
   try {
-    const r = await fetch("https://api.web3forms.com/submit", {
-      method: "POST", signal: AbortSignal.timeout(20000),
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        access_key: FORM_KEY, subject: `${m.subject}: ${usDate(d.date)} ${d.title}, ${d.town}`, from_name: "Southeast Colorado events",
-        botcheck: $("#botcheck").checked, ...m.words(d), [m.approve]: issueLink(d) }) });
+    // Sent as plain text because the relay cannot answer the extra check browsers make for JSON.
+    const r = await fetch(FORM_URL, { method: "POST", signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({ code, trap: $("#botcheck").checked, action: mode, event: d }) });
     const reply = await r.json();
-    if (!r.ok || !reply.success) throw new Error(reply.message);
-    if (mode === "add") remember("add-town", $("#town").value);
-    $("#done-title").textContent = m.done;
-    $("#done-text").textContent = `${d.title}, ${d.town}, ${d.every ? "all upcoming dates" : long(d.date)}${d.time ? ` at ${clock(d.time)}` : ""}.`;
-    $("#done-next").textContent = m.next;
-    $("#again").textContent = m.more;
-    $(m.form).hidden = $("#owner").hidden = true;
-    $("#done").hidden = false;
-    $("#done").focus();
-    scrollTo(0, 0);
+    if (reply.error === "code") askCode(code ? "That code did not work. Check it and try again." : "");
+    else if (reply.error === "busy") fail("Too many changes were sent today. Try again tomorrow.");
+    else if (!reply.ok) throw new Error(reply.error);
+    else finish(d, m, code);
   } catch {
-    fail(`This may not have been sent. Your answers are still here. Check your connection and press ${m.button} again.`);
+    fail(`This may not have been sent. Your answers are still here. Check your connection and press ${m.button} again. Sending it twice does no harm.`);
   }
   button.disabled = false;
   button.textContent = m.button;
+}
+function finish(d, m, code) {
+  remember("add-code", code);
+  $("#code-box").hidden = true;
+  if (mode === "add") { remember("add-town", $("#town").value); listed.push(d); }
+  else { const gone = d.every ? sameSeries() : [picked]; listed = listed.filter(e => !gone.includes(e)); }
+  $("#done-title").textContent = m.done;
+  $("#done-text").textContent = `${d.title}, ${d.town}, ${d.every ? "all upcoming dates" : long(d.date)}${d.time ? ` at ${clock(d.time)}` : ""}.`;
+  $("#done-next").textContent = m.next;
+  $("#again").textContent = m.more;
+  $(m.form).hidden = true;
+  $("#done").hidden = false;
+  $("#done").focus();
+  scrollTo(0, 0);
 }
 
 // Keep the kind, sport and town, since people often add several in a row.
@@ -263,7 +277,7 @@ build();
 shape();
 setMode(location.hash === "#remove" ? "remove" : "add");
 showMatches();
-$("#off").hidden = !!FORM_KEY;
+$("#off").hidden = !!FORM_URL;
 document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
 for (const m of Object.values(MODES)) $(m.form).addEventListener("submit", send);
 document.querySelector("main").addEventListener("input", ev => {

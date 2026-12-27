@@ -4,11 +4,13 @@
 By hand:
     python scripts/apply_request.py add '{"date": "2027-03-01", ...}'
     python scripts/apply_request.py remove '{"date": "2027-03-01", "title": "Bingo", "town": "Lamar"}'
-In GitHub Actions (site.yml), it handles the site owner's open issues titled Add event or Remove event:
-    python scripts/apply_request.py issues issues.json replies.json
+In GitHub Actions (site.yml), it handles the form's request in the REQUEST variable, then the site owner's
+open issues titled Add event or Remove event:
+    python scripts/apply_request.py queue issues.json replies.json
 """
 import datetime as dt
 import json
+import os
 import pathlib
 import re
 import sys
@@ -29,8 +31,8 @@ class Data:
         u.save(self.folder / "events.json", "events", self.events)
         u.save(self.folder / "removed.json", "removed", self.removed)
 
-    def add(self, e, by_owner=False):
-        """by_owner: the site owner asked for this event, which overrides an earlier removal."""
+    def add(self, e, by_person=False):
+        """by_person: someone asked for this event on purpose, which overrides an earlier removal."""
         bad = u.problems(e)
         if bad:
             return False, "Not added: " + ", ".join(bad) + "."
@@ -40,7 +42,7 @@ class Data:
         if twin:
             return False, f"Not added: already on the calendar as {twin['title']}, {twin['town']}, {twin['date']}."
         gone = is_removed(e, self.removed)
-        if gone and not by_owner:
+        if gone and not by_person:
             return False, f"Not added: {gone['title']} was removed on {gone['removedOn']}."
         while gone:
             self.removed.remove(gone)
@@ -75,13 +77,26 @@ def handle(data, issue, owner):
         want = json.loads(block[1])
     except (TypeError, ValueError):
         return "Nothing changed: the event details could not be read. Send it again from the site."
-    return (data.add(want, by_owner=True) if action[1].lower() == "add" else data.remove(want))[1]
+    return (data.add(want, by_person=True) if action[1].lower() == "add" else data.remove(want))[1]
+
+
+def handle_form(data, text):
+    """A request sent by the form: {"action": "add" or "remove", "event": {...}}."""
+    try:
+        request = json.loads(text)
+        action, want = request["action"], request["event"]
+        if action not in ("add", "remove") or not isinstance(want, dict):
+            raise ValueError
+    except (TypeError, KeyError, ValueError):
+        return "Nothing changed: the request could not be read."
+    return (data.add(want, by_person=True) if action == "add" else data.remove(want))[1]
 
 
 def main(args):
     data = Data()
-    if args[0] == "issues":
-        import os
+    if args[0] == "queue":
+        if os.environ.get("REQUEST"):
+            print(handle_form(data, os.environ["REQUEST"]))
         owner = os.environ["GITHUB_REPOSITORY_OWNER"]
         replies = []
         for issue in sorted(json.loads(pathlib.Path(args[1]).read_text()), key=lambda i: i["number"]):
@@ -101,6 +116,6 @@ def main(args):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3 or sys.argv[1] not in ("add", "remove", "issues"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("add", "remove", "queue"):
         sys.exit(__doc__)
     sys.exit(main(sys.argv[1:]))

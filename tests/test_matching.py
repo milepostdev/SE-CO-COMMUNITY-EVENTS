@@ -89,6 +89,15 @@ class Requests(unittest.TestCase):
         self.assertIn("2 dates", self.issue("Remove event", {"date": "2027-03-05", "title": "Bingo", "town": "Lamar", "every": True}))
         self.assertIn("was removed", self.data.add(ev("Bingo", date="2027-05-07"))[1])
 
+    def test_form(self):
+        ask = lambda action, want: a.handle_form(self.data, json.dumps({"action": action, "event": want}))
+        self.assertIn("Removed", ask("remove", {"date": "2027-03-05", "title": "Craft Fair", "town": "Lamar"}))
+        self.assertIn("Added", ask("add", ev("Craft Fair")))
+        self.assertIn("already on the calendar", ask("add", ev("Lamar craft fair")))
+        for bad in ("", "[]", "{}", '{"action": "wipe", "event": {}}', '{"action": "add", "event": "x"}'):
+            self.assertIn("could not be read", a.handle_form(self.data, bad))
+        self.assertEqual(len(self.data.events), 3)
+
     def test_refuses(self):
         self.assertIsNone(self.issue("Remove event", {"title": "Craft Fair"}, who="stranger"))
         self.assertIsNone(self.issue("Question about the site", {}))

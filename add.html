@@ -20,7 +20,7 @@
 </header>
 
 <main>
-  <p id="off" class="note" hidden>The Send button is not switched on yet. The site owner can still use the button at the bottom.</p>
+  <p id="off" class="note" hidden>Only the site owner can make changes right now.</p>
 
   <div class="areas two" role="group" aria-label="What do you want to do?">
     <button type="button" data-mode="add">Add</button>
@@ -114,11 +114,11 @@
     <div class="field">
       <label for="note">Anything else <span class="opt">optional</span></label>
       <textarea id="note" rows="2" maxlength="300" placeholder="Cost, tickets, bring a chair" aria-describedby="note-hint"></textarea>
-      <p class="hint-left" id="note-hint">What you write may appear on the calendar. Leave out private phone numbers.</p>
+      <p class="hint-left" id="note-hint">What you write is public. Leave out private names and phone numbers.</p>
     </div>
     <label class="trap" aria-hidden="true">Leave this empty <input id="botcheck" type="checkbox" tabindex="-1"></label>
 
-    <button type="submit" class="go">Send event</button>
+    <button type="submit" class="go">Add to the calendar</button>
   </form>
 
   <form id="remove" novalidate hidden>
@@ -143,9 +143,15 @@
       <label for="detail">Anything else <span class="opt">optional</span></label>
       <input id="detail" type="text" maxlength="300" autocomplete="off">
     </div>
-    <button type="submit" class="go">Send removal request</button>
+    <button type="submit" class="go">Remove from the calendar</button>
   </form>
 
+  <div class="field" id="code-box" hidden>
+    <label for="code">Group code</label>
+    <input id="code" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="code-hint">
+    <p class="hint-left" id="code-hint">You only enter this once on this phone or computer.</p>
+    <p class="error" id="code-error" hidden></p>
+  </div>
   <div id="failed" class="note" role="alert" tabindex="-1" hidden>
     <p id="failed-text"></p>
     <button type="button" id="copy">Copy what I wrote</button>
@@ -158,13 +164,13 @@
   <section id="done" tabindex="-1" hidden>
     <h2 id="done-title">Event sent</h2>
     <p id="done-text"></p>
-    <p id="done-next">It will be checked before it goes on the calendar.</p>
+    <p id="done-next"></p>
     <button type="button" id="again">Add another event</button>
     <p><a href="./">Back to the calendar</a></p>
   </section>
 </main>
 
-<footer><p>Events must take place in Otero, Crowley, Bent, Cheyenne, Kiowa, Prowers or Baca County. This form is delivered by <a href="https://web3forms.com">Web3Forms</a>. It does not ask for your name.</p></footer>
+<footer><p>Events must take place in Otero, Crowley, Bent, Cheyenne, Kiowa, Prowers or Baca County. This form does not ask for your name.</p></footer>
 <script src="config.js"></script>
 <script src="add.js"></script>
 </body>
