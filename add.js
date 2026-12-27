@@ -213,6 +213,7 @@ function fail(text) {
   $("#failed").focus();
 }
 function askCode(text) {
+  $(`${M().form} .go`).before($("#code-box"));
   $("#code-box").hidden = false;
   $("#code-error").textContent = text;
   $("#code-error").hidden = !text;
