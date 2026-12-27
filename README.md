@@ -7,7 +7,7 @@ A public calendar of community and school events in seven counties.
 
 ## How it updates
 
-Every morning `scripts/update_events.py` reads three public feeds from the
+Every morning, with two backup runs later in the day, `scripts/update_events.py` reads three public feeds from the
 [Kiowa County Press](https://kiowacountypress.net) (community events, school sports schedules and
 school calendars). It adds new events and fills in missing start times. It never deletes anything.
 If a feed is down, the site keeps what it already has.

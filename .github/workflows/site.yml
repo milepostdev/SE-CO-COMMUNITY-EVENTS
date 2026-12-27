@@ -3,6 +3,9 @@ name: Update events and publish site
 on:
   schedule:
     - cron: "23 12 * * *" # every morning, about 5:23 AM Mountain Standard Time
+    # Backups: GitHub sometimes starts a scheduled run late or skips it. Extra runs change nothing if there is no news.
+    - cron: "41 16 * * *" # about 9:41 AM
+    - cron: "17 22 * * *" # about 3:17 PM
   workflow_dispatch:
   push:
     branches: [main]
