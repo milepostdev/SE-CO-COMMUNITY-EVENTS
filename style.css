@@ -61,6 +61,12 @@ button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); 
 .where { color: var(--soft); }
 .West .town { color: var(--rind); font-weight: 700; }
 .East .town { color: var(--river); font-weight: 700; }
+.wide .town { font-weight: 700; color: var(--ink); }
+#open { margin-top: 1rem; padding: 1rem; background: var(--wheat); color: var(--wheat-ink); }
+#open h2 { margin: 0; font-size: 1.25rem; }
+#open ul { margin: .5rem 0; padding-left: 1.1rem; }
+#open p { margin: 0; font-size: .9375rem; }
+#open a { color: inherit; }
 .flag { display: inline-block; background: var(--wheat); color: var(--wheat-ink); padding: 0 .4rem; border-radius: 3px; }
 .Canceled .title { text-decoration: line-through; }
 #more { width: 100%; margin-top: 1.25rem; font-weight: 700; }

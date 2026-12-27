@@ -1,0 +1,16 @@
+{"seasons": [
+{"name": "Rabbit", "opens": "2026-10-01", "closes": "2027-02-28", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/activities/hunting/small-game"},
+{"name": "Duck", "opens": "2026-10-28", "closes": "2027-01-31", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/activities/hunting/waterfowl-hunting"},
+{"name": "Light goose", "opens": "2026-10-31", "closes": "2027-02-14", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/activities/hunting/waterfowl-hunting"},
+{"name": "Dark goose", "opens": "2026-11-02", "closes": "2027-02-14", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/activities/hunting/waterfowl-hunting"},
+{"name": "Pheasant and quail", "opens": "2026-11-14", "closes": "2027-01-31", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/activities/hunting/small-game"},
+{"name": "Light goose conservation order", "opens": "2027-02-15", "closes": "2027-04-30", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/activities/hunting/waterfowl-hunting"},
+{"name": "Spring turkey", "opens": "2027-04-10", "closes": null, "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/activities/hunting/turkey-hunting"},
+{"name": "Archery pronghorn", "opens": "2027-08-15", "closes": "2027-09-20", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/sites/default/files/dam/ifgylu070o/final_bgss2025-2029.pdf"},
+{"name": "Muzzleloader pronghorn", "opens": "2027-09-21", "closes": "2027-09-29", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/sites/default/files/dam/ifgylu070o/final_bgss2025-2029.pdf"},
+{"name": "Rifle pronghorn", "opens": "2027-10-02", "closes": "2027-10-10", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/sites/default/files/dam/ifgylu070o/final_bgss2025-2029.pdf"},
+{"name": "Plains archery deer", "opens": "2027-10-01", "closes": null, "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/sites/default/files/dam/ifgylu070o/final_bgss2025-2029.pdf"},
+{"name": "Plains muzzleloader deer", "opens": "2027-10-09", "closes": "2027-10-17", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/sites/default/files/dam/ifgylu070o/final_bgss2025-2029.pdf"},
+{"name": "Plains rifle deer", "opens": "2027-10-30", "closes": "2027-11-09", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/sites/default/files/dam/ifgylu070o/final_bgss2025-2029.pdf"},
+{"name": "Late plains rifle deer", "opens": "2027-12-01", "closes": "2027-12-14", "source": "Colorado Parks and Wildlife", "link": "https://cpw.state.co.us/sites/default/files/dam/ifgylu070o/final_bgss2025-2029.pdf"}
+]}

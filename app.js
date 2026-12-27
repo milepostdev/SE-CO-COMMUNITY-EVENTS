@@ -7,11 +7,13 @@ const COUNTIES = [ // name, area, x, y, width, height on a simplified map
 const KINDS = {
   sports: ["School sports", "College sports"],
   community: ["Community", "Concert", "School event", "Graduation"],
-  big: ["Festival", "Fair or rodeo", "Racing"]};
+  big: ["Festival", "Fair or rodeo", "Racing", "Holiday"],
+  auctions: ["Auction"],
+  outdoors: ["Hunting", "Outdoors"]};
 const PAGE = 40;
 const $ = s => document.querySelector(s);
 const state = { area: "", county: "", kind: "", q: "", shown: PAGE };
-let events = [], annual = [];
+let events = [], annual = [], seasons = [];
 
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver" }).format(new Date());
 const noon = iso => new Date(iso + "T12:00:00Z");
@@ -35,15 +37,16 @@ function clock(t) {
   const [h, m] = t.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
-const inPlace = e => (!state.area || e.area === state.area) && (!state.county || e.county === state.county);
+const inPlace = e => e.area === "All" || (!state.area || e.area === state.area) && (!state.county || e.county === state.county);
 const hasText = e => {
   const hay = [e.title, e.town, e.county, e.type, e.sport, e.note, e.month].filter(Boolean).join(" ").toLowerCase();
   return state.q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
 };
 
 function row(e) {
-  const li = el("li", `${e.area} ${e.status.replace(" ", "-")}`);
-  li.append(el("span", "time" + (e.time ? "" : " none"), e.time ? clock(e.time) : e.end ? "All day" : "No time yet"));
+  const wide = e.area === "All" ? "wide" : e.area;
+  const li = el("li", `${wide} ${e.status.replace(" ", "-")}`);
+  li.append(el("span", "time" + (e.time ? "" : " none"), e.time ? clock(e.time) : e.end || e.area === "All" ? "All day" : "No time yet"));
   const body = el("div");
   const title = el("div", "title");
   if (/^https:\/\//.test(e.link || "")) {
@@ -51,7 +54,7 @@ function row(e) {
   } else title.textContent = e.title;
   body.append(title);
   const where = el("div", "where");
-  where.append(el("span", "town", e.town), ` in ${e.county} County`);
+  where.append(el("span", "town", e.town), e.area === "All" ? "" : ` in ${e.county} County`);
   body.append(where);
   const facts = [];
   if (e.sport) facts.push([e.teams, e.sport.toLowerCase()].filter(Boolean).join(" ").replace(/^./, c => c.toUpperCase()));
@@ -64,7 +67,24 @@ function row(e) {
   return li;
 }
 
+// Each season becomes an opening day and a last day, shown in every county.
+function seasonDays(s) {
+  const day = (date, title, note) => ({ date, title, note, end: null, time: null, sport: null, teams: null, town: "All seven counties",
+    county: "", area: "All", type: "Hunting", status: "Scheduled", source: s.source, link: s.link });
+  const days = [day(s.opens, `${s.name} season opens`, s.closes ? `Runs through ${fmt(s.closes, { month: "long", day: "numeric" })}`
+    : "Closing date depends on the license")];
+  if (s.closes) days.push(day(s.closes, `Last day of ${s.name.toLowerCase()} season`, ""));
+  return days;
+}
+function drawSeasons() {
+  const open = seasons.filter(s => s.opens <= today && s.closes && s.closes >= today);
+  $("#open").hidden = state.kind !== "outdoors" || !open.length;
+  $("#open-list").replaceChildren(...open.map(s =>
+    el("li", "", `${s.name}, through ${fmt(s.closes, { month: "long", day: "numeric" })}`)));
+}
+
 function draw() {
+  drawSeasons();
   document.querySelectorAll("[data-area]").forEach(b => b.setAttribute("aria-pressed", b.dataset.area === state.area));
   document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", b.dataset.kind === state.kind));
   document.querySelectorAll("#map g").forEach(g => {
@@ -158,7 +178,10 @@ async function start() {
   Object.assign(state, fromPlace(decodeURIComponent(location.hash.slice(1)) || saved));
   window.addEventListener("hashchange", () => { Object.assign(state, fromPlace(location.hash.slice(1))); draw(); });
   try {
-    [events, annual] = (await Promise.all([load("events"), load("annual")])).map(x => x.events);
+    const [e, a, s] = await Promise.all([load("events"), load("annual"), load("seasons")]);
+    seasons = s.seasons;
+    events = e.events.concat(seasons.flatMap(seasonDays));
+    annual = a.events;
   } catch {
     $("#count").textContent = "The events could not load. Check your connection and refresh the page.";
     return;

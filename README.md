@@ -21,6 +21,9 @@ Edit `data/events.json`. Each event is one line. To add one, copy a line and cha
 - `status` is `Scheduled`, `Check first` or `Canceled`.
 - Every line except the last needs a comma at the end.
 
+`data/seasons.json` holds hunting seasons. The site turns each one into an opening day and a last day.
+Check these against Colorado Parks and Wildlife each year.
+
 `data/annual.json` holds yearly events that do not have a date yet.
 
 ## Run it locally

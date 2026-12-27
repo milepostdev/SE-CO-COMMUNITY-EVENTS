@@ -17,7 +17,7 @@
 <a class="skip" href="#list">Skip to events</a>
 <header>
   <h1>Southeast Colorado events</h1>
-  <p id="updated">Games, concerts, fairs and town get-togethers across seven counties.</p>
+  <p id="updated">Games, concerts, fairs, auctions and hunting seasons across seven counties.</p>
 </header>
 
 <main>
@@ -37,11 +37,18 @@
         <button type="button" data-kind="">Everything</button>
         <button type="button" data-kind="sports">Sports</button>
         <button type="button" data-kind="community">Community</button>
-        <button type="button" data-kind="big">Fairs and festivals</button>
+        <button type="button" data-kind="big">Fairs and holidays</button>
+        <button type="button" data-kind="auctions">Auctions</button>
+        <button type="button" data-kind="outdoors">Hunting and outdoors</button>
       </div>
       <label class="search"><span>Search</span><input id="search" type="search" placeholder="Town, school or event" autocomplete="off"></label>
     </div>
     <p id="count" role="status"></p>
+    <div id="open" hidden>
+      <h2>Seasons open now</h2>
+      <ul id="open-list"></ul>
+      <p>Dates cover the plains east of Interstate 25. Rules vary by unit and license, so check with <a href="https://cpw.state.co.us/activities/hunting">Colorado Parks and Wildlife</a> before you hunt.</p>
+    </div>
     <div id="list" tabindex="-1"></div>
     <button type="button" id="more" hidden>Show more events</button>
 
