@@ -4,8 +4,8 @@
 By hand:
     python scripts/apply_request.py add '{"date": "2027-03-01", ...}'
     python scripts/apply_request.py remove '{"date": "2027-03-01", "title": "Bingo", "town": "Lamar"}'
-In GitHub Actions (site.yml), it handles the form's request in the REQUEST variable, then the site owner's
-open issues titled Add event or Remove event:
+In GitHub Actions (site.yml), it copies in the changes made with the form, then handles the site
+owner's open issues titled Add event or Remove event:
     python scripts/apply_request.py queue issues.json replies.json
 """
 import datetime as dt
@@ -25,11 +25,14 @@ class Data:
         self.today = (today or dt.datetime.now(u.TZ).date()).isoformat()
         self.events = json.loads((folder / "events.json").read_text())["events"]
         self.removed = json.loads((folder / "removed.json").read_text())["removed"]
+        synced = folder / "synced.json"
+        self.synced = json.loads(synced.read_text())["last"] if synced.exists() else 0
 
     def save(self):
         self.events.sort(key=u.sort_key)
         u.save(self.folder / "events.json", "events", self.events)
         u.save(self.folder / "removed.json", "removed", self.removed)
+        (self.folder / "synced.json").write_text(json.dumps({"last": self.synced}) + "\n")
 
     def add(self, e, by_person=False):
         """by_person: someone asked for this event on purpose, which overrides an earlier removal."""
@@ -80,23 +83,34 @@ def handle(data, issue, owner):
     return (data.add(want, by_person=True) if action[1].lower() == "add" else data.remove(want))[1]
 
 
-def handle_form(data, text):
-    """A request sent by the form: {"action": "add" or "remove", "event": {...}}."""
+def script_url():
+    """The Google script's address, from config.js. Empty when the form is off."""
+    return re.search(r'FORM_URL = "(.*?)"', (u.ROOT / "config.js").read_text())[1]
+
+
+def pull(data, get=u.fetch, url=None):
+    """Copy in changes made with the form since the last time. Each change is handled once."""
+    url = script_url() if url is None else url
+    if not url:
+        return
     try:
-        request = json.loads(text)
-        action, want = request["action"], request["event"]
-        if action not in ("add", "remove") or not isinstance(want, dict):
-            raise ValueError
-    except (TypeError, KeyError, ValueError):
-        return "Nothing changed: the request could not be read."
-    return (data.add(want, by_person=True) if action == "add" else data.remove(want))[1]
+        changes = [c for c in json.loads(get(url))["changes"] if c["id"] > data.synced]
+    except Exception as e:  # the script being down must not stop the site
+        print("Could not read the form's changes:", type(e).__name__)
+        return
+    for c in sorted(changes, key=lambda c: c["id"]):
+        want = c.get("event")
+        if c.get("action") not in ("add", "remove") or not isinstance(want, dict):
+            print("Skipped a change that could not be read.")
+        else:
+            print((data.add(want, by_person=True) if c["action"] == "add" else data.remove(want))[1])
+        data.synced = c["id"]
 
 
 def main(args):
     data = Data()
     if args[0] == "queue":
-        if os.environ.get("REQUEST"):
-            print(handle_form(data, os.environ["REQUEST"]))
+        pull(data)
         owner = os.environ["GITHUB_REPOSITORY_OWNER"]
         replies = []
         for issue in sorted(json.loads(pathlib.Path(args[1]).read_text()), key=lambda i: i["number"]):

@@ -15,7 +15,6 @@ const $ = s => document.querySelector(s);
 const state = { area: "", county: "", kind: "", q: "", shown: PAGE };
 let events = [], annual = [], seasons = [];
 
-const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver" }).format(new Date());
 const noon = iso => new Date(iso + "T12:00:00Z");
 const fmt = (iso, o) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...o }).format(noon(iso));
 const addDays = (iso, n) => new Date(noon(iso).getTime() + n * 864e5).toISOString().slice(0, 10);
@@ -181,7 +180,9 @@ async function start() {
   try {
     const [e, a, s] = await Promise.all([load("events"), load("annual"), load("seasons")]);
     seasons = s.seasons;
-    events = e.events.concat(seasons.flatMap(seasonDays));
+    const extra = seasons.flatMap(seasonDays);
+    events = e.events.concat(extra);
+    withChanges(e.events).then(list => { if (list !== e.events) { events = list.concat(extra); draw(); } });
     annual = a.events;
   } catch {
     $("#count").textContent = "The events could not load. Check your connection and refresh the page.";

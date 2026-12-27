@@ -2,6 +2,8 @@
 import datetime as dt
 import json
 import pathlib
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -66,6 +68,35 @@ class Matching(unittest.TestCase):
         self.assertEqual(book.events[-1]["teams"], "Girls")
 
 
+@unittest.skipUnless(shutil.which("node"), "needs Node.js")
+class Browser(unittest.TestCase):
+    """shared.js must give the same answers as the Python code."""
+
+    def js(self, code, value):
+        text = "const FORM_URL='';" + (u.ROOT / "shared.js").read_text() + f";const x={json.dumps(value)};console.log(JSON.stringify({code}))"
+        return json.loads(subprocess.run(["node", "-e", text], capture_output=True, text=True, check=True).stdout)
+
+    def test_same_answers(self):
+        titles = ["4th of July Fireworks", "Lamar Fourth of July Firework Show", "Graduation: Lamar High School", "Lamar HS Commencement Ceremony", "Bingo",
+                  "Lamar Eagles Bingo", "Lamar Elks Bingo", "Spring Craft & Gift Fair", "spring craft and gift fiar", "County Fair", "County Fair Parade", "Constructor Show"]
+        events = [ev(t, time=c) for t in titles for c in (None, "19:00")] + [game(t, w) for w in ("Swink", "Eads") for t in
+                 ("Eads at Swink", "Swink vs. Eads HS", "Lamar CC at Otero College", "Walsh @ Campo/Vilas/Pritchett", "South Baca v Walsh Eagles (4-1)", "Holly at Swink")]
+        events += [e for e in json.loads(u.EVENTS.read_text())["events"]][::4]
+        want = [[m.same_event(x, y) for y in events] for x in events]
+        self.assertEqual(self.js("x.map(a => x.map(b => Same(a, b)))", events), want)
+
+    def test_same_checks_and_changes(self):
+        good = ev("New thing", date="2099-03-05")
+        bad = [{**good, **b} for b in ({}, {"date": "March 5"}, {"county": "Kit Carson"}, {"time": "7pm"}, {"link": "javascript:alert(1)"}, {"type": 5}, {"end": "2099-03-01"},
+                                       {"title": " "}, {"area": "East", "county": "Otero"}, {"town": "Eads"}, {"note": None})]
+        self.assertEqual(self.js("x.map(okEvent)", bad), [not u.problems(e) and e["note"] is not None for e in bad])
+        gone = {k: good[k] for k in ("date", "title", "town", "sport")}
+        changes = [{"id": 1, "action": "remove", "event": gone}, {"id": 3, "action": "remove", "event": gone}, {"id": 2, "action": "add", "event": good},
+                   {"id": 4, "action": "add", "event": ev("The New Thing", date="2099-03-05")}, {"id": 5, "action": "add", "event": good}, {"id": 6, "action": "add", "event": bad[1]}]
+        for last, titles in ((0, ["The New Thing"]), (3, ["The New Thing"]), (4, ["New thing"]), (5, [])):
+            self.assertEqual(self.js(f"applyChanges([], x, {last}).map(e => e.title)", changes), titles)
+
+
 class Requests(unittest.TestCase):
     def setUp(self):
         self.dir = pathlib.Path(tempfile.mkdtemp())
@@ -89,14 +120,17 @@ class Requests(unittest.TestCase):
         self.assertIn("2 dates", self.issue("Remove event", {"date": "2027-03-05", "title": "Bingo", "town": "Lamar", "every": True}))
         self.assertIn("was removed", self.data.add(ev("Bingo", date="2027-05-07"))[1])
 
-    def test_form(self):
-        ask = lambda action, want: a.handle_form(self.data, json.dumps({"action": action, "event": want}))
-        self.assertIn("Removed", ask("remove", {"date": "2027-03-05", "title": "Craft Fair", "town": "Lamar"}))
-        self.assertIn("Added", ask("add", ev("Craft Fair")))
-        self.assertIn("already on the calendar", ask("add", ev("Lamar craft fair")))
-        for bad in ("", "[]", "{}", '{"action": "wipe", "event": {}}', '{"action": "add", "event": "x"}'):
-            self.assertIn("could not be read", a.handle_form(self.data, bad))
-        self.assertEqual(len(self.data.events), 3)
+    def test_form_changes_are_copied_once(self):
+        changes = [{"id": 30, "action": "add", "event": ev("Craft Fair")}, {"id": 10, "action": "remove", "event": {"date": "2027-03-05", "title": "Craft Fair", "town": "Lamar"}},
+                   {"id": 40, "action": "add", "event": ev("Lamar craft fair")}, {"id": 41, "action": "wipe", "event": {}}, {"id": 42, "action": "add", "event": "x"},
+                   {"id": 50, "action": "remove", "event": {"date": "2027-03-12", "title": "Bingo", "town": "Lamar"}}]
+        get = lambda url: json.dumps({"changes": changes}).encode()
+        for _ in range(2):
+            a.pull(self.data, get, "https://example.org")
+            self.assertEqual([(e["title"], e["date"]) for e in self.data.events], [("Bingo", "2027-03-05"), ("Craft Fair", "2027-03-05")])
+            self.assertEqual((self.data.synced, len(self.data.removed)), (50, 1))
+        a.pull(self.data, lambda url: b"<html>down</html>", "https://example.org")
+        self.assertEqual(len(self.data.events), 2)
 
     def test_refuses(self):
         self.assertIsNone(self.issue("Remove event", {"title": "Craft Fair"}, who="stranger"))

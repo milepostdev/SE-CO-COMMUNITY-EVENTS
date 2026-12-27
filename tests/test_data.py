@@ -37,8 +37,10 @@ class Data(unittest.TestCase):
                 self.place(e)
 
     def test_form_towns_and_types(self):
-        js = (ROOT / "add.js").read_text()
+        js = (ROOT / "shared.js").read_text()
         self.assertEqual(json.loads(re.search(r"const TOWNS = (\{.*?\n\});", js, re.S)[1]), u.COUNTY_TOWNS)
+        self.assertEqual(set(json.loads(re.search(r"const TYPES = (\[.*?\]);", js)[1])), u.TYPES)
+        js = (ROOT / "add.js").read_text()
         kinds = json.loads(re.search(r"const KINDS = (\[.*?\]\]);", js, re.S)[1])
         self.assertLessEqual({k[1] for k in kinds}, u.TYPES)
 

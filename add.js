@@ -1,15 +1,4 @@
 "use strict";
-// Keep TOWNS the same as COUNTY_TOWNS in scripts/update_events.py. A test checks it.
-const TOWNS = {
-  "Otero": ["La Junta", "Rocky Ford", "Swink", "Manzanola", "Fowler", "Cheraw"],
-  "Bent": ["Las Animas", "Hasty", "McClave"],
-  "Crowley": ["Ordway", "Crowley", "Olney Springs", "Sugar City"],
-  "Prowers": ["Lamar", "Holly", "Granada", "Wiley", "Hartman", "Bristol"],
-  "Baca": ["Springfield", "Walsh", "Pritchett", "Two Buttes", "Vilas", "Campo"],
-  "Kiowa": ["Eads", "Haswell", "Sheridan Lake"],
-  "Cheyenne": ["Cheyenne Wells", "Kit Carson", "Arapahoe", "Wild Horse"]
-};
-const WEST = ["Otero", "Bent", "Crowley"];
 // What people see, the type used in data/events.json, and an example name.
 const KINDS = [
   ["Community", "Community", "Spring craft fair"],
@@ -25,7 +14,6 @@ const KINDS = [
 
 const $ = s => document.querySelector(s);
 const val = id => $("#" + id).value.trim().replace(/\s+/g, " ");
-const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver" }).format(new Date());
 const long = iso => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" })
   .format(new Date(iso + "T12:00:00Z"));
 const usDate = iso => iso.replace(/(\d+)-(\d+)-(\d+)/, "$2/$3/$1");
@@ -39,7 +27,7 @@ const kind = () => KINDS[document.querySelector("[name=kind]:checked")?.value];
 const isGame = () => kind()?.[1] === "School sports";
 const place = () => {
   const town = $("#town").value;
-  if (town !== "other") return { town, county: Object.keys(TOWNS).find(c => TOWNS[c].includes(town)) || "" };
+  if (town !== "other") return { town, county: countyOf(town) };
   return { town: val("place"), county: $("#county").value };
 };
 
@@ -125,7 +113,7 @@ function entry() {
   const line = {
     date: $("#date").value, end: $("#multi").checked ? $("#end").value : null, time: $("#time").value.slice(0, 5) || null, title: val("title"),
     sport: isGame() ? $("#sport").value : null, teams: isGame() && teams || null,
-    town, county, area: WEST.includes(county) ? "West" : "East",
+    town, county, area: areaOf(county),
     type: isGame() && /men/i.test(teams) ? "College sports" : kind()[1],
     status: "Scheduled", note: [val("venue"), val("note")].filter(Boolean).join(". "),
     source: host || "Submitted through this site" };
@@ -177,11 +165,11 @@ function removalMessage(e) {
 // What each tab checks, sends and says.
 const MODES = {
   add: { form: "#form", check: problems, ids: CHECKED, data: entry, words: message, issue: "Add event", button: "Add to the calendar",
-    now: "Site owner: add it now", done: "Event sent", more: "Add another event",
-    next: "It should be on the calendar in about two minutes. If it was already listed, it will not be added twice." },
+    now: "Site owner: add it now", done: "Event added", more: "Add another event",
+    next: "It is on the calendar now. If the calendar was already open, refresh it." },
   remove: { form: "#remove", check: removalProblems, ids: ["pick", "reason"], data: removal, words: removalMessage, issue: "Remove event",
-    button: "Remove from the calendar", now: "Site owner: remove it now", done: "Removal sent", more: "Remove another event",
-    next: "It should be off the calendar in about two minutes. It will not be added again automatically." }};
+    button: "Remove from the calendar", now: "Site owner: remove it now", done: "Event removed", more: "Remove another event",
+    next: "It is off the calendar now and will not be added again automatically. If the calendar was already open, refresh it." }};
 const M = () => MODES[mode];
 
 // A GitHub issue with everything filled in. The site only acts on issues from the owner's account.
@@ -217,10 +205,12 @@ async function send(ev) {
   const button = $(`${M().form} .go`);
   if (button.disabled || !valid() || !FORM_URL) return;
   const d = M().data(), m = M();
+  const twin = mode === "add" && listed.find(e => Same(e, d));
+  if (twin) return fail(`This is already on the calendar as ${twin.title}, ${twin.town}, ${long(twin.date)}${twin.time ? ` at ${clock(twin.time)}` : ""}. Nothing was added.`);
   button.disabled = true;
   button.textContent = "Sending";
   try {
-    // Sent as plain text because the relay cannot answer the extra check browsers make for JSON.
+    // Sent as plain text because the Google script cannot answer the extra check browsers make for JSON.
     const r = await fetch(FORM_URL, { method: "POST", signal: AbortSignal.timeout(30000),
       body: JSON.stringify({ trap: $("#botcheck").checked, action: mode, event: d }) });
     const reply = await r.json();
@@ -281,5 +271,5 @@ $("#now").addEventListener("click", () => { if (valid()) window.open(issueLink(M
 window.addEventListener("hashchange", () => setMode(location.hash === "#remove" ? "remove" : "add"));
 $("#again").addEventListener("click", again);
 $("#copy").addEventListener("click", copy);
-fetch("data/events.json", { cache: "no-cache" }).then(r => r.json()).then(d => { listed = d.events; shape(); showMatches(); })
+fetch("data/events.json", { cache: "no-cache" }).then(r => r.json()).then(d => withChanges(d.events)).then(list => { listed = list; shape(); showMatches(); })
   .catch(() => { $("#matches-note").textContent = "The calendar could not load. Refresh the page to try again."; });

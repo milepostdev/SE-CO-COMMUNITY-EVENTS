@@ -20,16 +20,19 @@ update stops and the site stays as it was.
 
 ## Add or remove an event
 
-Use `add.html` on the site. It has two tabs, Add and Remove. Changes go straight to the calendar in about two
-minutes, with no approval step.
+Use `add.html` on the site. It has two tabs, Add and Remove. Anyone with the page can make changes, up to 60 a day.
+There is no sign-in or approval step, and changes show up right away.
 
-The page sends each change to a small relay, `relay/Code.gs`, because a public page cannot safely hold a key to
-this repository. The relay starts the workflow, which checks the event and saves it.
-Setup steps are at the top of that file. Until `config.js` has the relay's address, only the site owner can make
-changes: the page opens a filled-in GitHub issue, and issues from any other account are ignored.
+- The page saves each change with a small Google script, `relay/Code.gs`. Setup steps are at the top of that file.
+- The calendar reads those changes when it loads and adds them to `data/events.json` on the spot (`shared.js`).
+- Each time the workflow runs, it checks new changes and copies them into the data files. `data/synced.json` holds
+  the number of the last change copied, so none is used twice.
+- If the script is down, the calendar still loads with everything copied so far.
 
-Anyone who has the page can add or remove events, up to 60 changes a day. To undo a bad change, revert its
-Update events commit.
+Until `config.js` has the script's address, only the site owner can make changes: the page opens a filled-in GitHub
+issue, and issues from any other account are ignored.
+
+To undo a bad change, add or remove the event again, or revert its Update events commit.
 
 From a computer, `python scripts/apply_request.py` does the same. Do not delete lines from
 `data/events.json` by hand, because the daily refresh could add them back. To correct a detail, edit its
@@ -38,11 +41,11 @@ line there: `date` is `YYYY-MM-DD`, `time` is 24-hour or `null`, `status` is `Sc
 ### Removed events and duplicates
 
 `data/removed.json` lists removed events. The refresh never adds them back, even if they are worded
-differently. If the owner adds one again on purpose, it comes off that list.
+differently. If someone adds one again on purpose, it comes off that list.
 
 `scripts/matching.py` decides when two listings are the same event: Eads @ Swink and Swink vs. Eads, or
 4th of July Fireworks and Fourth of July Firework Show. Every route uses it, and the tests stop an update that
-has the same event twice.
+has the same event twice. `shared.js` has a copy of the rules for the form, and a test checks that both agree.
 
 ## Other data files
 
